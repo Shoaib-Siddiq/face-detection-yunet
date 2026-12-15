@@ -1,75 +1,41 @@
-# 😀 Real-Time Face Detection System
+# YuNet face detection at three resolutions
 
-Real-time face detection with **YuNet** — OpenCV's current deep-learning face detector (ONNX) —
-including a full benchmark of the **speed vs detection count trade-off** across input resolutions,
-plus a live webcam application.
+How much speed do you trade for more detections? This project runs OpenCV’s YuNet detector on the same 732-frame video at three input sizes. It includes a live webcam demo and a benchmark you can run without a camera.
 
-- **Modern stack:** OpenCV 5.x · YuNet (ONNX, 232 KB) · no legacy Haar cascades
-- **Benchmark:** 732-frame real video, honest FPS + detection stats
-- **Demo:** real-time webcam detection with FPS overlay
+![Sample frame from the video with YuNet face boxes](images/demo_frame.png)
 
----
+## Benchmark
 
-## 🚀 Quick start
+On an **Apple M4 with OpenCV 5.1.0**, increasing the input width from 320 to 640 pixels raised the number of frames with detections from 223 to 273. Throughput fell from 155 to 59 frames per second.
 
-```bash
-# 1. install deps
-pip install -r requirements.txt
+| Input | Frames per second | Frames with a detection | Mean boxes per frame |
+| --- | ---: | ---: | ---: |
+| 160 × 160 | 236.42 | 74 / 732 | 0.126 |
+| 320 × 320 | 154.55 | 223 / 732 | 0.504 |
+| 640 × 640 | 59.26 | 273 / 732 | 0.596 |
 
-# 2. download the YuNet model (232 KB)
-bash scripts/download_assets.sh
+[Hardware and measurements](reports/hardware_rerun.json) · [Initial run](reports/benchmark.json) · [Notebook](notebooks/01-benchmark.ipynb)
 
-# 3a. run the benchmark
+Each run includes video decoding and detection. The [detector](src/detectors.py) resizes the full frame to a square, filters at a confidence threshold of 0.6 and scales boxes back to the original dimensions. The clip has no ground-truth labels. Boxes may include false positives or the same person across frames. Estimating precision and recall would require labeled frames.
+
+The initial run used an unrecorded hardware configuration. Its [plot](images/tradeoff.png) and timings belong to that run alone. Other workloads can change throughput.
+
+## Run locally
+
+The [ONNX model](models/face_detection_yunet_2023mar.onnx) and [sample video](assets/face-walking.mp4) are included. From the repository root with Python 3.12, run the following commands.
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests
 python src/benchmark.py --save-sample-frame
-
-# 3b. OR run the live webcam demo
-python scripts/webcam_detect.py --size 320   # press q / ESC to quit
 ```
 
----
+The [benchmark](src/benchmark.py) updates `reports/benchmark.json` and writes annotated frames to `images/`. Add `--max-frames 100` for a short run or `--video path/to/clip.mp4` for a different clip.
 
-## 📈 Benchmark results (speed vs detection count)
+For a live preview, run `python scripts/webcam_detect.py --size 320`. Press **Q** or **Esc** to quit.
 
-Tested on a 732-frame sample video (1920×1080, people walking). Measured on this machine:
+## Sources
 
-| Config | FPS | Mean faces/frame | Frames with detection | Mean confidence |
-|---|---|---|---|---|
-| YuNet **160×160** | **339** | 0.13 | 75/732 | 0.76 |
-| YuNet **320×320** | 258 | 0.50 | 221/732 | 0.80 |
-| YuNet **640×640** | 162 | **0.59** | **273/732** | **0.83** |
-
-![tradeoff](images/tradeoff.png)
-
-The 320-pixel setting processed 258 FPS and produced detections in 221 frames. See the [recorded benchmark](reports/benchmark.json) for all three settings.
-
-![detection demo](images/demo_frame.png)
-
----
-
-## 📁 Project layout
-
-| Path | What |
-|---|---|
-| `src/detectors.py` | YuNet wrapper (resolution control, box rescaling) + annotation utils |
-| `src/benchmark.py` | Video benchmark → `reports/benchmark.json` |
-| `scripts/webcam_detect.py` | Real-time webcam app with FPS overlay |
-| `scripts/download_assets.sh` | Fetches the YuNet ONNX model |
-| `notebooks/01-benchmark.ipynb` | Executed benchmark walkthrough |
-| `models/` | YuNet ONNX model (232 KB) |
-| `assets/` | Sample test video (people walking) |
-| `images/` | Annotated frames + trade-off plot |
-
----
-
-## Limitations and next experiment
-
-All three configurations processed the same 732-frame clip. At 160, 320 and 640 pixels, the detector returned boxes in 75, 221 and 273 frames respectively. A person can appear in multiple frames and a box can be a false positive. Manual labels would allow precision and recall estimates. The saved report omits hardware details, so throughput comparisons apply only within this run.
-
-### Run with recorded hardware
-
-On an Apple M4 with OpenCV 5.1.0, the 160-, 320- and 640-pixel settings processed 236, 155 and 59 FPS, respectively. They returned detections in 74, 223 and 273 of the same 732 frames. These are single-run wall-clock measurements. Concurrent workloads can affect throughput. [Hardware and results](reports/hardware_rerun.json)
-
-## 📚 References
-
-- OpenCV Zoo — [face_detection_yunet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)
-- Sample video: [intel-iot-devkit/sample-videos](https://github.com/intel-iot-devkit/sample-videos)
+[YuNet from OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) · [Intel sample videos](https://github.com/intel-iot-devkit/sample-videos)

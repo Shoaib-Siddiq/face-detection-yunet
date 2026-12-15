@@ -24,6 +24,8 @@ from src.detectors import SUPPORTED_SIZES, YuNetDetector, draw_faces
 
 
 def benchmark_video(detector, video_path: Path, max_frames: int | None = None):
+    if max_frames is not None and max_frames < 0:
+        raise ValueError("max_frames must be non-negative")
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         raise RuntimeError(f"Cannot open video: {video_path}")
@@ -34,13 +36,11 @@ def benchmark_video(detector, video_path: Path, max_frames: int | None = None):
     confidences = []
 
     t0 = time.perf_counter()
-    while True:
+    while not max_frames or total_frames < max_frames:
         ok, frame = cap.read()
         if not ok:
             break
         total_frames += 1
-        if max_frames and total_frames >= max_frames:
-            break
 
         faces = detector.detect(frame)
         if faces:
